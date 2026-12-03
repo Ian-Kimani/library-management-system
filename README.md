@@ -188,6 +188,9 @@ erDiagram
 library-management-system/
 ├── README.md                          # Schema decisions, architecture, and setup instructions
 ├── .gitignore                         # Root gitignore
+├── client/                            # React patron-facing catalog
+│   ├── .env                           # VITE_API_URL for the local API
+│   └── src/                           # Catalog, search, genre filter, and book details
 └── api/
     ├── .env.example                   # DATABASE_URL placeholder
     ├── .gitignore                     # Node/Prisma gitignore
@@ -206,6 +209,18 @@ library-management-system/
 ---
 
 ## Setup & Migration Guide
+
+### Patron Catalog
+
+Run the API on `http://localhost:3000`, then start the React client:
+
+```bash
+cd client
+npm install
+npm run dev
+```
+
+Set `VITE_API_URL` in `client/.env` to the NestJS API origin if it differs from the default.
 
 ### 1. Environment Configuration
 
