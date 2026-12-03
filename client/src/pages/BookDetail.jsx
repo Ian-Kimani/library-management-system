@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import Navbar from '../components/Navbar.jsx';
+import { useReadingList } from '../context/ReadingListContext.jsx';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
@@ -8,6 +10,8 @@ export default function BookDetail() {
   const [book, setBook] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const { readingList, addBook, removeBook } = useReadingList();
+  const isSaved = book && readingList.some((savedBook) => savedBook.id === book.id);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -41,13 +45,7 @@ export default function BookDetail() {
 
   return (
     <main className="page-shell detail-shell">
-      <header className="site-header">
-        <Link className="wordmark" to="/" aria-label="Stacks home">
-          <span className="wordmark-icon" aria-hidden="true">S</span>
-          <span>stacks<span className="wordmark-period">.</span></span>
-        </Link>
-        <Link className="back-link" to="/">← Back to catalog</Link>
-      </header>
+      <Navbar backLink="/" />
 
       {loading ? (
         <div className="state-panel detail-state" role="status">
@@ -75,6 +73,13 @@ export default function BookDetail() {
             <p className="eyebrow">{book.genre?.name || 'LIBRARY COLLECTION'}</p>
             <h1>{book.title}</h1>
             <p className="detail-byline">by <span>{book.author}</span></p>
+            <button
+              className="secondary-button save-book-button"
+              type="button"
+              onClick={() => isSaved ? removeBook(book.id) : addBook(book)}
+            >
+              {isSaved ? 'Remove from reading list' : '＋ Add to reading list'}
+            </button>
             <div className="detail-divider" />
             <p className="detail-description">
               {book.description || 'A story waiting to be discovered. Visit your library to learn more about this title.'}

@@ -221,6 +221,7 @@ npm run dev
 ```
 
 Set `VITE_API_URL` in `client/.env` to the NestJS API origin if it differs from the default.
+Patrons can create an account or sign in through the API, save a local reading list, and submit protected borrow and space-booking requests. The current API has no borrow or space-booking endpoints, so those requests are saved in the browser's local storage.
 
 ### 1. Environment Configuration
 
