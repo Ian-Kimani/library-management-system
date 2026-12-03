@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import BookGrid from '../components/BookGrid.jsx';
+import Navbar from '../components/Navbar.jsx';
 import SearchBar from '../components/SearchBar.jsx';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
@@ -43,13 +44,7 @@ export default function HomePage() {
 
   return (
     <main className="page-shell">
-      <header className="site-header">
-        <a className="wordmark" href="/" aria-label="Stacks home">
-          <span className="wordmark-icon" aria-hidden="true">S</span>
-          <span>stacks<span className="wordmark-period">.</span></span>
-        </a>
-        <span className="header-note">Your neighborhood library</span>
-      </header>
+      <Navbar />
 
       <section className="hero" aria-labelledby="page-title">
         <div className="hero-copy">

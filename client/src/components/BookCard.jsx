@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { useReadingList } from '../context/ReadingListContext.jsx';
 
 const coverStyles = [
   'cover-sage',
@@ -9,6 +10,8 @@ const coverStyles = [
 ];
 
 export default function BookCard({ book }) {
+  const { readingList, addBook, removeBook } = useReadingList();
+  const isSaved = readingList.some((savedBook) => savedBook.id === book.id);
   const coverStyle = coverStyles[
     Array.from(book.id || book.title).reduce((sum, character) => sum + character.charCodeAt(0), 0)
       % coverStyles.length
@@ -36,6 +39,14 @@ export default function BookCard({ book }) {
           </span>
         </div>
       </Link>
+      <button
+        className={`save-book-button card-save-button${isSaved ? ' is-saved' : ''}`}
+        type="button"
+        aria-label={isSaved ? `Remove ${book.title} from reading list` : `Add ${book.title} to reading list`}
+        onClick={() => isSaved ? removeBook(book.id) : addBook(book)}
+      >
+        {isSaved ? '✓ Saved' : '＋ Save'}
+      </button>
     </article>
   );
 }
