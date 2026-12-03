@@ -3,31 +3,50 @@ import { Link } from 'react-router-dom';
 import Navbar from '../components/Navbar.jsx';
 import { useReadingList } from '../context/ReadingListContext.jsx';
 
-const STORAGE_KEY = 'borrowRequests';
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
 export default function BorrowRequestPage() {
   const { readingList, clearList } = useReadingList();
   const [message, setMessage] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isError, setIsError] = useState(false);
 
-  function submit(event) {
+  async function submit(event) {
     event.preventDefault();
     if (readingList.length === 0) {
+      setIsError(true);
       setMessage('Add a book to your reading list before submitting a request.');
       return;
     }
+
+    setIsSubmitting(true);
+    setIsError(false);
+    setMessage('');
     try {
-      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
-      const requests = Array.isArray(saved) ? saved : [];
-      requests.push({
-        id: `${Date.now()}`,
-        requestedAt: new Date().toISOString(),
-        books: readingList,
+      const response = await fetch(`${API_URL.replace(/\/$/, '')}/borrow-requests`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${localStorage.getItem('access_token')}`,
+        },
+        body: JSON.stringify({ bookIds: readingList.map((book) => book.id) }),
       });
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(requests));
+      if (!response.ok) {
+        const result = await response.json().catch(() => ({}));
+        const errorMessage = Array.isArray(result.message)
+          ? result.message.join(' ')
+          : result.message;
+        throw new Error(errorMessage || `Request failed (${response.status}).`);
+      }
+      await response.json();
       clearList();
-      setMessage('Your request has been saved on this device.');
-    } catch {
-      setMessage('We could not save your request. Please try again.');
+      setIsError(false);
+      setMessage('Your borrow request has been submitted.');
+    } catch (error) {
+      setIsError(true);
+      setMessage(error.message || 'We could not submit your request. Please try again.');
+    } finally {
+      setIsSubmitting(false);
     }
   }
 
@@ -45,12 +64,14 @@ export default function BorrowRequestPage() {
                 <li key={book.id}><span>{book.title}</span><small>{book.author}</small></li>
               ))}
             </ul>
-            {message && <p className="form-success" role="status">{message}</p>}
-            <button className="primary-button" type="submit">Submit borrow request</button>
+            {message && <p className={isError ? 'form-error' : 'form-success'} role={isError ? 'alert' : 'status'}>{message}</p>}
+            <button className="primary-button" type="submit" disabled={isSubmitting}>
+              {isSubmitting ? 'Submitting…' : 'Submit borrow request'}
+            </button>
           </form>
         ) : (
           <div className="state-panel request-empty">
-            <h2>{message ? 'Request saved.' : 'Your reading list is empty.'}</h2>
+            <h2>{message ? 'Request submitted.' : 'Your reading list is empty.'}</h2>
             <p>{message || 'Add books to your list before requesting them.'}</p>
             <Link className="text-link" to="/">Browse the catalog</Link>
           </div>

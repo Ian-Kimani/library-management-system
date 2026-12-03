@@ -221,7 +221,14 @@ npm run dev
 ```
 
 Set `VITE_API_URL` in `client/.env` to the NestJS API origin if it differs from the default.
-Patrons can create an account or sign in through the API, save a local reading list, and submit protected borrow and space-booking requests. The current API has no borrow or space-booking endpoints, so those requests are saved in the browser's local storage.
+Patrons can create an account or sign in through the API, save a local reading list, and submit authenticated borrow and space-booking requests.
+
+### Borrowing and Space Booking API
+
+- `POST /borrow-requests` accepts `{ "bookIds": ["<book-id>"] }` with a patron bearer token.
+- Librarians can list requests with `GET /borrow-requests` and update a request with `PATCH /borrow-requests/:id`, sending a `BorrowStatus`. Returning a book computes its late fine at `$0.50` per overdue day.
+- `GET /bookings/spaces` lists available spaces. `POST /bookings` accepts `spaceId`, `startAt`, and `endAt` ISO dates with a bearer token; overlapping active bookings are rejected.
+- Librarians can view bookings with `GET /bookings`.
 
 ### 1. Environment Configuration
 
@@ -259,8 +266,10 @@ npx prisma generate
 Apply the database migrations to your PostgreSQL database:
 
 ```bash
-npx prisma migrate dev --name init
+npx prisma migrate dev
 ```
+
+This applies the library and transactional-core migrations, including initial booking spaces.
 
 For production or CI environments, deploy existing migrations with:
 

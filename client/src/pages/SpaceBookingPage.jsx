@@ -1,11 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Navbar from '../components/Navbar.jsx';
 
-const STORAGE_KEY = 'spaceBookingRequests';
-const spaces = ['Quiet Reading Room', 'Study Room A', 'Study Room B', 'Community Table'];
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
 const initialForm = {
-  space: spaces[0],
+  spaceId: '',
   date: '',
   startTime: '',
   endTime: '',
@@ -13,33 +12,87 @@ const initialForm = {
 
 export default function SpaceBookingPage() {
   const [form, setForm] = useState(initialForm);
+  const [spaces, setSpaces] = useState([]);
   const [message, setMessage] = useState('');
   const [isError, setIsError] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function loadSpaces() {
+      try {
+        const response = await fetch(`${API_URL.replace(/\/$/, '')}/bookings/spaces`, {
+          signal: controller.signal,
+        });
+        if (!response.ok) throw new Error(`Could not load spaces (${response.status}).`);
+        const availableSpaces = await response.json();
+        if (!Array.isArray(availableSpaces)) throw new Error('Invalid spaces response.');
+        setSpaces(availableSpaces);
+        if (availableSpaces.length) {
+          setForm((current) => ({ ...current, spaceId: current.spaceId || availableSpaces[0].id }));
+        } else {
+          setIsError(true);
+          setMessage('No library spaces are currently available.');
+        }
+      } catch (error) {
+        if (error.name !== 'AbortError') {
+          setIsError(true);
+          setMessage(error.message || 'Unable to load booking spaces.');
+        }
+      }
+    }
+
+    loadSpaces();
+    return () => controller.abort();
+  }, []);
 
   function updateField(event) {
     setForm({ ...form, [event.target.name]: event.target.value });
     setMessage('');
   }
 
-  function submit(event) {
+  async function submit(event) {
     event.preventDefault();
-    if (form.endTime <= form.startTime) {
+    const startAt = new Date(`${form.date}T${form.startTime}:00`);
+    const endAt = new Date(`${form.date}T${form.endTime}:00`);
+    if (endAt <= startAt) {
       setIsError(true);
       setMessage('Choose an end time later than your start time.');
       return;
     }
 
+    setIsSubmitting(true);
+    setMessage('');
     try {
-      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
-      const requests = Array.isArray(saved) ? saved : [];
-      requests.push({ ...form, id: `${Date.now()}`, requestedAt: new Date().toISOString() });
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(requests));
+      const response = await fetch(`${API_URL.replace(/\/$/, '')}/bookings`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${localStorage.getItem('access_token')}`,
+        },
+        body: JSON.stringify({
+          spaceId: form.spaceId,
+          startAt: startAt.toISOString(),
+          endAt: endAt.toISOString(),
+        }),
+      });
+      if (!response.ok) {
+        const result = await response.json().catch(() => ({}));
+        const errorMessage = Array.isArray(result.message)
+          ? result.message.join(' ')
+          : result.message;
+        throw new Error(errorMessage || `Booking request failed (${response.status}).`);
+      }
+      await response.json();
       setIsError(false);
-      setMessage('Your space booking request has been saved on this device.');
-      setForm(initialForm);
-    } catch {
+      setMessage('Your booking request has been submitted.');
+      setForm({ ...initialForm, spaceId: spaces[0]?.id || '' });
+    } catch (error) {
       setIsError(true);
-      setMessage('We could not save your booking request. Please try again.');
+      setMessage(error.message || 'We could not submit your booking request. Please try again.');
+    } finally {
+      setIsSubmitting(false);
     }
   }
 
@@ -55,8 +108,8 @@ export default function SpaceBookingPage() {
         <p className="auth-intro">Find a quiet corner or a table to share ideas.</p>
         <form className="app-form booking-form" onSubmit={submit}>
           <label>Choose a space
-            <select name="space" value={form.space} onChange={updateField} required>
-              {spaces.map((space) => <option key={space} value={space}>{space}</option>)}
+            <select name="spaceId" value={form.spaceId} onChange={updateField} required disabled={!spaces.length}>
+              {spaces.map((space) => <option key={space.id} value={space.id}>{space.name}</option>)}
             </select>
           </label>
           <label>Date
@@ -71,8 +124,9 @@ export default function SpaceBookingPage() {
             </label>
           </div>
           {message && <p className={isError ? 'form-error' : 'form-success'} role={isError ? 'alert' : 'status'}>{message}</p>}
-          <button className="primary-button" type="submit">Submit booking request</button>
-          <p className="form-footnote">Requests are saved on this device for now.</p>
+          <button className="primary-button" type="submit" disabled={isSubmitting || !spaces.length}>
+            {isSubmitting ? 'Submitting…' : 'Submit booking request'}
+          </button>
         </form>
       </section>
       <footer className="site-footer"><span>Stacks Library</span><span>Stories make a place feel like home.</span></footer>
