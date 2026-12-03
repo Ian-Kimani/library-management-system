@@ -246,7 +246,9 @@ async function main() {
 
   const createdBooks = [];
   for (const b of booksData) {
-    const book = await prisma.book.create({ data: b });
+    const book = await prisma.book.create({
+      data: { ...b, totalCopies: b.copiesAvailable },
+    });
     createdBooks.push(book);
   }
   console.log(`Created ${createdBooks.length} books.`);
